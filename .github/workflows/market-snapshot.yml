@@ -56,6 +56,10 @@ jobs:
           def ret(a,b):
               return round((a/b-1)*100, 3) if a is not None and b else None
 
+          def change_bp(a,b):
+              # Yield series are quoted in percentage points: 4.90 -> 5.00 is +10bp.
+              return round((a-b)*100, 1) if a is not None and b is not None else None
+
           for symbol in symbols:
               try:
                   period = start_2021 if symbol in ('^AXFJ','^AXIJ','^AXPJ','^AXHJ','^AXEJ','^AXNJ') else start_2024
@@ -63,12 +67,13 @@ jobs:
                   if not points:
                       raise ValueError('No usable prices')
                   last_ts, last = points[-1]
-                  day = ret(last,points[-2][1]) if len(points)>1 else None
+                  is_yield = symbol == '^TNX'
+                  day = (change_bp(last,points[-2][1]) if is_yield else ret(last,points[-2][1])) if len(points)>1 else None
                   prior_2025 = [v for ts,v in points if datetime.fromtimestamp(ts,timezone.utc).year < 2025]
                   y2025 = [v for ts,v in points if datetime.fromtimestamp(ts,timezone.utc).year == 2025]
-                  y2025_return = ret(y2025[-1],prior_2025[-1]) if y2025 and prior_2025 else None
-                  ytd = ret(last,y2025[-1]) if y2025 else None
-                  output['markets'][symbol] = {'cur':last,'ch':day,'ytd':ytd,'cy':y2025_return,'timestamp':last_ts}
+                  y2025_return = ((change_bp(y2025[-1],prior_2025[-1]) if is_yield else ret(y2025[-1],prior_2025[-1])) if y2025 and prior_2025 else None)
+                  ytd = (change_bp(last,y2025[-1]) if is_yield else ret(last,y2025[-1])) if y2025 else None
+                  output['markets'][symbol] = {'cur':last,'ch':day,'ytd':ytd,'cy':y2025_return,'timestamp':last_ts,**({'change_unit':'bp'} if is_yield else {})}
                   if symbol in ('^AXFJ','^AXIJ','^AXPJ','^AXHJ','^AXEJ','^AXNJ'):
                       def since(days):
                           cutoff=now-days*86400
@@ -101,10 +106,10 @@ jobs:
                   prior_2025 = [v for t,v in series if datetime.fromtimestamp(t,timezone.utc).year<2025]
                   y2025 = [v for t,v in series if datetime.fromtimestamp(t,timezone.utc).year==2025]
                   output['markets']['^AXJCGB10Y'] = {
-                      'cur':val,'ch':ret(val,prev),
-                      'ytd':ret(val,y2025[-1]) if y2025 else None,
-                      'cy':ret(y2025[-1],prior_2025[-1]) if y2025 and prior_2025 else None,
-                      'timestamp':ts,'source':'RBA F2',
+                      'cur':val,'ch':change_bp(val,prev),
+                      'ytd':change_bp(val,y2025[-1]) if y2025 else None,
+                      'cy':change_bp(y2025[-1],prior_2025[-1]) if y2025 and prior_2025 else None,
+                      'timestamp':ts,'source':'RBA F2','change_unit':'bp',
                       'asof':datetime.fromtimestamp(ts,timezone.utc).strftime('%d %b %Y')
                   }
               else:
@@ -116,7 +121,34 @@ jobs:
           print('Wrote market-data.json; successful symbols:',sum('cur' in x for x in output['markets'].values()))
           PY
 
+      - name: Validate snapshot completeness and timestamps
+        run: |
+          python3 - <<'PY'
+          import json, time
+          from pathlib import Path
+          data=json.loads(Path('market-data.json').read_text(encoding='utf-8'))
+          markets=data.get('markets',{})
+          now=time.time()
+          required=['^AXJO','^GSPC','^NDX','AUDUSD=X','^TNX','^VIX','BZ=F']
+          missing=[s for s in required if not isinstance(markets.get(s),dict) or not isinstance(markets[s].get('cur'),(int,float))]
+          if missing:
+              raise SystemExit('Snapshot missing required market prices: '+', '.join(missing))
+          stale=[]
+          for symbol in required:
+              stamp=markets[symbol].get('timestamp')
+              if not isinstance(stamp,(int,float)) or now-stamp>5*86400 or stamp>now+3600:
+                  stale.append(symbol)
+          au=markets.get('^AXJCGB10Y',{})
+          stamp=au.get('timestamp')
+          if not isinstance(au.get('cur'),(int,float)) or not isinstance(stamp,(int,float)) or now-stamp>14*86400 or stamp>now+3600:
+              stale.append('^AXJCGB10Y (RBA F2)')
+          if stale:
+              raise SystemExit('Snapshot contains stale or undated prices: '+', '.join(stale))
+          print('Snapshot validation passed:',len(required)+1,'required instruments checked')
+          PY
+
       - name: Commit market snapshot
+        if: github.ref == 'refs/heads/main'
         run: |
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
