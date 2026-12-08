@@ -6,7 +6,8 @@ on:
       - '.github/workflows/live-data-refresh.yml'
       - 'index.html'
   schedule:
-    - cron: '17,47 * * * *'
+    # 8:30 am Melbourne during AEDT (7:30 am during AEST), Monday-Friday local time.
+    - cron: '30 21 * * 0-4'
   workflow_dispatch:
 
 concurrency:
