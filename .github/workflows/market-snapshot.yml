@@ -118,6 +118,36 @@ jobs:
           except Exception as e:
               output['markets']['^AXJCGB10Y'] = {'error':'RBA F2: '+str(e)}
 
+          # Directional breadth proxy: tracked large-cap sample, not the full ASX 200.
+          breadth_tickers = ['BHP','CBA','NAB','WBC','ANZ','MQG','WES','WOW','CSL','TLS','GMG','ALL',
+                             'RIO','FMG','COL','TCL','SCG','QBE','SUN','RHC','IAG','CPU','S32','ORG']
+          breadth_rows = []
+          for code in breadth_tickers:
+              try:
+                  points = fetch(code + '.AX', now - 14*86400)
+                  if len(points) < 2:
+                      raise ValueError('Insufficient recent closes')
+                  last_ts,last = points[-1]
+                  prev = points[-2][1]
+                  move = ret(last,prev)
+                  if move is None:
+                      raise ValueError('No daily move')
+                  direction = 1 if move > 0.05 else (-1 if move < -0.05 else 0)
+                  breadth_rows.append({'ticker':code,'change_pct':move,'direction':direction,'timestamp':last_ts})
+              except Exception as e:
+                  print('Breadth quote unavailable:',code,str(e)[:100])
+          adv = sum(1 for x in breadth_rows if x['direction']==1)
+          dec = sum(1 for x in breadth_rows if x['direction']==-1)
+          unchanged = sum(1 for x in breadth_rows if x['direction']==0)
+          output['breadth'] = {
+              'method':'Tracked ASX large-cap sample; not the full ASX 200',
+              'advancers':adv,'decliners':dec,'unchanged':unchanged,
+              'valid':len(breadth_rows),'total':len(breadth_tickers),
+              'ad_ratio':round(adv/dec,2) if dec else None,
+              'status':'complete' if len(breadth_rows)==len(breadth_tickers) else ('partial' if breadth_rows else 'unavailable'),
+              'stocks':breadth_rows
+          }
+
           Path('market-data.json').write_text(json.dumps(output,separators=(',',':')),encoding='utf-8')
           print('Wrote market-data.json; successful symbols:',sum('cur' in x for x in output['markets'].values()))
           PY
