@@ -11,7 +11,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: adviser-snapshots
+  group: adviser-content-snapshot
   cancel-in-progress: false
 
 permissions:
