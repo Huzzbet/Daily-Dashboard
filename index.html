@@ -516,20 +516,11 @@ loadMarketSnapshot().catch(()=>{});
       const asx=$('asxNews');if(asx){const items=recent(g.asx);asx.innerHTML=items.length?items.slice(0,10).map(x=>{const m=x.title.match(/\b(?:CBA|NAB|ANZ|WBC|BHP|RIO|CSL|XRO|FMG|WES|WOW|MQG|REA|TLS|ASX)\b/i);return '<tr><td><b>'+esc(m?m[0].toUpperCase():'ASX')+'</b></td><td>'+link(x)+'</td><td><span class="badge '+impact(x.title)+'">'+label(x.title)+'</span></td><td>'+ago(x.date)+'</td></tr>'}).join(''):'<tr><td colspan="4" class="small">No recent ASX headlines returned.</td></tr>'}
       const broker=$('broker');
       if(broker){
-        const signals=d.broker_signals||[];
+                const publicItems=d.broker_public_items||[];
         const summary=d.broker_summary||null;
-        broker.innerHTML=signals.length?signals.slice(0,20).map(x=>{
-          const target=x.target_to!==null&&x.target_to!==undefined
-            ?'$'+Number(x.target_to).toFixed(2)+(x.target_from!==null&&x.target_from!==undefined?' (from $'+Number(x.target_from).toFixed(2)+')':'')
-            :'Not stated';
-          const upside=Number.isFinite(x.implied_upside_pct)
-            ?'<span class="'+(x.implied_upside_pct>=0?'pos':'neg')+'">'+(x.implied_upside_pct>0?'+':'')+x.implied_upside_pct.toFixed(1)+'%</span>'
-            :(x.current_price===null?'Price unavailable':'Target unavailable');
-          const action=(x.action||'Rating change')+' · '+esc(x.rating_from||'—')+' → '+esc(x.rating_to||'—');
-          const quote=x.current_price!==null?'$'+Number(x.current_price).toFixed(2)+' · ':'';
-          const quoteSource=x.quote_source?'<div class="small">'+esc(x.quote_source)+' quote</div>':'';
-          return '<tr><td><b>'+esc(x.company)+'</b><div class="small">'+esc(x.ticker)+'</div></td><td>'+esc(x.broker)+'<div class="small">'+action+'</div></td><td>'+target+'</td><td>'+quote+upside+quoteSource+'</td><td><a href="'+esc(safeUrl(x.source))+'" target="_blank" rel="noopener">FNArena report ↗</a><div class="small">'+ago(x.date)+'</div></td></tr>';
-        }).join(''):summary?'<tr><td colspan="5"><b>'+esc(summary.title||'FNArena weekly broker pulse')+'</b><div class="small">'+esc(summary.period||'Reporting period not stated')+(summary.published?' · Published '+esc(summary.published):'')+'</div><div style="margin:7px 0">Upgrades: <b>'+(summary.upgrades??'—')+'</b> · Downgrades: <b>'+(summary.downgrades??'—')+'</b>'+(Number.isFinite(summary.buy_pct)?' · Buy / Hold / Sell: '+summary.buy_pct.toFixed(2)+'% / '+summary.hold_pct.toFixed(2)+'% / '+summary.sell_pct.toFixed(2)+'%':'')+'</div><div class="small">'+esc(summary.access_note||'Public weekly summary only; check the report for detail.')+'</div><a href="'+safe(summary.source)+'" target="_blank" rel="noopener">Open FNArena weekly report ↗</a></td></tr>':'<tr><td colspan="5" class="small">No verified FNArena weekly summary available. No individual broker recommendations have been inferred.</td></tr>';
+        broker.innerHTML=(summary?'<tr><td><b>'+esc(summary.title||'FNArena weekly broker pulse')+'</b><div class="small">'+esc(summary.period||'')+'</div></td><td>Upgrades: <b>'+(summary.upgrades??'—')+'</b> · Downgrades: <b>'+(summary.downgrades??'—')+'</b></td><td>'+(Number.isFinite(summary.buy_pct)?summary.buy_pct.toFixed(2)+'% Buy · '+summary.hold_pct.toFixed(2)+'% Hold · '+summary.sell_pct.toFixed(2)+'% Sell':'—')+'</td><td>Public summary</td><td><a href="'+safe(summary.source)+'" target="_blank" rel="noopener">Open report ↗</a></td></tr>':'')+
+          (publicItems.length?publicItems.slice(0,15).map(x=>'<tr><td>'+esc(x.title)+'</td><td colspan="2">'+esc(x.summary||'Public report — open for commentary')+'</td><td>'+esc(x.date||'Public')</td><td><a href="'+safe(x.link)+'" target="_blank" rel="noopener">Read FNArena ↗</a></td></tr>').join(''):'<tr><td colspan="5" class="small">No additional public FNArena reports found in this refresh.</td></tr>');
+
       }
       if(typeof latestMarketHeadlines!=='undefined')latestMarketHeadlines=[...recent(g.global),...recent(g.macro),...recent(g.asx),...recent(g.broker)];
       renderTop(g,d.updated);
