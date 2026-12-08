@@ -188,7 +188,12 @@ jobs:
                   if not link.startswith('https://fnarena.com/') or link in seen or not title:
                       continue
                   # Keep actual dated public research articles, not navigation/archive landing pages.
-                  if re.search(r'archives?|^Australian Broker Call$|^The Short Report
+                  if re.search(r'archives?|^Australian Broker Call$|^The Short Report$', title, re.I):
+                      continue
+                  if not re.search(r'weekly ratings|broker call|top ten|in case you missed|next week|short report|listed real estate|LICs|LITs|uranium week|in brief', title, re.I):
+                      continue
+                  if not re.search(r'/20[0-9]{2}/|20[0-9]{2}', link+' '+title):
+                      continue
                   seen.add(link)
                   broker_public_items.append({'title':title,'link':link,'date':None,'summary':'Public FNArena report listing. Open the source for the full publicly available commentary.'})
                   if len(broker_public_items)>=20:
