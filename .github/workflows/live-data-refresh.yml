@@ -176,7 +176,38 @@ jobs:
           except Exception as exc:
               print('FNArena weekly summary unavailable:',str(exc)[:200])
           broker_signals = []
-                    # Report headline freshness separately from the snapshot generation time.
+                    # Collect only publicly readable FNArena report pages and article summaries.
+          broker_public_items = []
+          try:
+              archive_url = 'https://fnarena.com/financial-news/weekly-reports/'
+              archive = get(archive_url).decode('utf-8','ignore')
+              seen = set()
+              for href, label in re.findall(r'<a\b[^>]*href=["\']([^"\']+)["\'][^>]*>(.*?)</a>',archive,re.I|re.S):
+                  title = re.sub(r'\s+',' ',re.sub(r'<[^>]+>',' ',unescape(label))).strip()
+                  link = urllib.parse.urljoin(archive_url,href)
+                  if not link.startswith('https://fnarena.com/') or link in seen or not title:
+                      continue
+                  if not re.search(r'weekly ratings|broker call|top ten|in case you missed|next week|short report|listed real estate|LICs|LITs|uranium week|in brief',title,re.I):
+                      continue
+                  seen.add(link)
+                  broker_public_items.append({'title':title,'link':link,'date':None,'summary':'Public FNArena report listing. Open the source for the full publicly available commentary.'})
+                  if len(broker_public_items)>=20:
+                      break
+              # Add a short, publicly readable article description where available.
+              for item in broker_public_items[:12]:
+                  try:
+                      article = get(item['link']).decode('utf-8','ignore')
+                      desc = re.search(r'<meta[^>]+name=["\']description["\'][^>]+content=["\']([^"\']+)',article,re.I)
+                      if desc:
+                          item['summary'] = re.sub(r'\s+',' ',unescape(desc.group(1))).strip()[:360]
+                      date = re.search(r'<meta[^>]+property=["\']article:published_time["\'][^>]+content=["\']([^"\']+)',article,re.I)
+                      if date: item['date'] = date.group(1)[:10]
+                  except Exception as exc:
+                      print('Public FNArena article summary unavailable:',item['title'],str(exc)[:100])
+              print('FNArena public reports collected:',len(broker_public_items))
+          except Exception as exc:
+              print('FNArena public report archive unavailable:',str(exc)[:180])
+          # Report headline freshness separately from the snapshot generation time.
           # Thresholds allow slower-moving adviser/super/insurance coverage while
           # flagging stale market-sensitive ASX and macro headlines.
           freshness_hours = {
@@ -293,7 +324,7 @@ jobs:
               row['fallback'] = True
 
           data = {'updated':now.isoformat(),'groups':groups,'feed_health':feed_health,
-                  'broker_signals':broker_signals,'broker_summary':broker_summary,
+                  'broker_signals':broker_signals,'broker_summary':broker_summary,'broker_public_items':broker_public_items,
                   'source_links': {
                     'asx_announcements': 'https://www.asx.com.au/asx/v2/statistics/todayAnns.do',
                     'asx_historical': 'https://www.asx.com.au/markets/trade-our-cash-market/historical-announcements',
