@@ -7,7 +7,8 @@ on:
       - '.github/workflows/market-snapshot.yml'
   workflow_dispatch:
   schedule:
-    - cron: '7,27,47 * * * *'
+    # 8:00 am Melbourne during AEDT (7:00 am during AEST), Monday-Friday local time.
+    - cron: '0 21 * * 0-4'
 
 concurrency:
   group: adviser-snapshots
