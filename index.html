@@ -366,7 +366,10 @@ async function loadMarketSnapshot(){
         ['Interest rates & duration',Number.isFinite(rateMove)?'US 10Y '+(rateMove>=0?'+':'')+rateMove.toFixed(1)+' bp':'Yield data unavailable','Review duration, refinancing exposure and valuation sensitivity across bonds, listed property and long-duration equities.'],
         ['Equity risk & breadth',Number.isFinite(vix)?'VIX '+vix.toFixed(1)+' · '+(data.breadth?.advancers??'—')+' advancers / '+(data.breadth?.decliners??'—')+' decliners':'Volatility data unavailable','Compare market breadth with client equity weights, concentration, drawdown tolerance and rebalancing ranges.'],
         ['Currency & offshore assets',Number.isFinite(aud)?'AUD/USD '+aud.toFixed(3):'FX data unavailable','Check hedged versus unhedged global exposure and the effect of currency translation on offshore assets.'],
-        ['Real assets & inflation',Number.isFinite(oil)?'Brent US
+        ['Real assets & inflation',Number.isFinite(oil)?'Brent crude '+oil.toFixed(2)+' USD':'Commodity data unavailable','Assess resource exposure against fuel, freight and input-cost sensitivity; distinguish producer benefits from consumer cost pressure.']
+      ];
+      radar.innerHTML=items.map(x=>'<article class="radar-item"><h3>'+esc(x[0])+'</h3><b>'+esc(x[1])+'</b><p>'+esc(x[2])+'</p></article>').join('');
+    }
     if($('breadth')){
       const vals=[Number.isFinite(breadth.advancers)?breadth.advancers:'—',Number.isFinite(breadth.decliners)?breadth.decliners:'—',Number.isFinite(breadth.unchanged)?breadth.unchanged:'—',Number.isFinite(breadth.ad_ratio)?breadth.ad_ratio.toFixed(2):'—'];
       vals.forEach((v,i)=>{const cell=$('breadth').children[i]?.querySelector('.value');if(cell)cell.textContent=v});
